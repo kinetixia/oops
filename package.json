@@ -1,0 +1,20 @@
+{
+  "name": "oops",
+  "version": "0.1.0",
+  "description": "Undo one thing Claude did and keep the rest.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Kinetixia <kinetixia@proton.me>",
+  "bin": {
+    "oops": "cli/oops.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:claude": "node test/real-claude.mjs"
+  },
+  "repository": "github:kinetixia/oops"
+}

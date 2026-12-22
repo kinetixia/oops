@@ -1,0 +1,125 @@
+@font-face { font-family: Andika; font-weight: 400; src: url(andika-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0; }
+@font-face { font-family: Andika; font-weight: 400; src: url(andika-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212; }
+@font-face { font-family: Andika; font-weight: 700; src: url(andika-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0; }
+@font-face { font-family: Andika; font-weight: 700; src: url(andika-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212; }
+
+/* A squared exercise book. One square is --u, and every line of text sits on it. */
+:root {
+  --u: 24px;
+  --desk: #35507f;
+  --paper: #fbfdff;
+  --square: #d3e1f1;
+  --ink: #1f3fa8;
+  --text: #1d2433;
+  --pencil: #5d6470;
+  --green: #17693f;
+  --red: #c9182b;
+  --mark: #fff0a3;
+  --minus: #fde6e6;
+  --plus: #e2f4e8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #0d1524;
+    --paper: #17233a;
+    --square: #223350;
+    --ink: #a9c1ff;
+    --text: #e6ecf8;
+    --pencil: #a7b1c4;
+    --green: #8bd8ac;
+    --red: #ff7d86;
+    --mark: #4b4620;
+    --minus: #4a2733;
+    --plus: #1f4438;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--desk); }
+body { font: 16px/var(--u) Andika, 'Trebuchet MS', sans-serif; color: var(--text); }
+button, input { font: inherit; color: inherit; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1488px; height: 100vh; margin: 0 auto; padding: var(--u); }
+.left, .right {
+  overflow: auto; overscroll-behavior: contain; padding: var(--u) var(--u) calc(var(--u) * 2);
+  background: linear-gradient(var(--square) 1px, transparent 1px) 0 0 / var(--u) var(--u) local, linear-gradient(90deg, var(--square) 1px, transparent 1px) 0 0 / var(--u) var(--u) local, var(--paper);
+}
+.left { border-radius: 10px 0 0 10px; padding-left: 0; }
+.right { border-radius: 0 10px 10px 0; border-left: 1px solid var(--pencil); outline: none; padding-left: calc(var(--u) * 1.5); padding-right: calc(var(--u) * 1.5); }
+/* The red margin line of a school exercise book. Step numbers live left of it. */
+#list, .top, .gaps { position: relative; padding-left: calc(var(--u) * 3); }
+.left { background-image: linear-gradient(var(--red), var(--red)), linear-gradient(var(--square) 1px, transparent 1px), linear-gradient(90deg, var(--square) 1px, transparent 1px); background-size: 1px 100%, var(--u) var(--u), var(--u) var(--u); background-position: calc(var(--u) * 2.5) 0, 0 0, 0 0; background-repeat: no-repeat, repeat, repeat; background-attachment: scroll, local, local; }
+
+.top { display: flex; gap: var(--u); align-items: center; height: calc(var(--u) * 2); margin-bottom: var(--u); }
+h1 { flex: 1; min-width: 0; font-size: 28px; line-height: calc(var(--u) * 2); font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search input { width: calc(var(--u) * 9); height: calc(var(--u) * 1.5); padding: 0 10px; background: var(--paper); border: 1px solid var(--pencil); border-radius: 3px; }
+.search input::placeholder { color: var(--pencil); opacity: 1; }
+
+.ask { font-size: 16px; line-height: var(--u); font-weight: 700; margin: var(--u) 0 0; overflow-wrap: anywhere; }
+.ask:first-child { margin-top: 0; }
+.ask button { border: 0; padding: 0; background: none; font-weight: 700; text-align: left; cursor: pointer; }
+.ask button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ask.none { font-weight: 400; color: var(--pencil); }
+.steps { list-style: none; padding: 0; }
+.step { position: relative; }
+.step button.open { display: block; width: calc(100% - var(--u) * 1.5); padding: 0 6px; margin-left: -6px; border: 0; border-radius: 2px; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+.step.subagent button.open { color: var(--green); }
+.step.you button.open { color: var(--pencil); }
+.step.oops button.open { color: var(--red); }
+.step button.open:hover .label { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.step.chosen button.open { background: var(--mark); }
+.number { position: absolute; left: calc(var(--u) * -3); width: calc(var(--u) * 2.25); text-align: right; font-variant-numeric: tabular-nums; color: var(--pencil); pointer-events: none; }
+.label { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* One line for the text, one for the files, so the pen always hits both. */
+.files { display: block; width: fit-content; max-width: 100%; color: var(--pencil); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.step input { position: absolute; right: 0; top: 3px; width: 18px; height: 18px; margin: 0; accent-color: var(--red); cursor: pointer; }
+
+/* Undone: crossed out with a red pen. */
+.pen { position: absolute; left: -8px; top: 0; height: calc(var(--u) * 2); pointer-events: none; overflow: visible; }
+.pen path { fill: none; stroke: var(--red); stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.step.fresh .pen path { animation: cross .4s ease-in-out both; }
+.step.fresh .pen path + path { animation-delay: .35s; }
+@keyframes cross { from { clip-path: inset(-9px 100% -9px -9px); } to { clip-path: inset(-9px -9px -9px -9px); } }
+.step.undone .label, .step.undone .files { opacity: .72; }
+
+h2 { font-size: 24px; line-height: calc(var(--u) * 1.5); font-weight: 700; overflow-wrap: anywhere; }
+.about { color: var(--pencil); margin-bottom: var(--u); overflow-wrap: anywhere; }
+.about code { font: 13px/var(--u) ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; color: var(--text); background: var(--paper); }
+.note { margin-bottom: var(--u); max-width: 68ch; }
+.note.red { color: var(--red); }
+.note ul { padding-left: 20px; }
+.actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) / 2); margin-bottom: var(--u); }
+.actions button { min-height: calc(var(--u) * 2); padding: 0 18px; border-radius: 4px; cursor: pointer; border: 1.5px solid var(--red); background: var(--paper); color: var(--red); }
+.actions button.main { background: var(--red); color: var(--paper); font-weight: 700; }
+.actions button.quiet { border-color: var(--pencil); color: var(--text); }
+.actions button:disabled { opacity: .55; cursor: progress; }
+h3 { font-size: 16px; line-height: var(--u); font-weight: 700; margin-bottom: calc(var(--u) / 2); }
+.file { margin-bottom: var(--u); background: var(--paper); border: 1px solid var(--square); }
+.file h4 { font-size: 14px; line-height: var(--u); font-weight: 400; padding: 0 10px; border-bottom: 1px solid var(--square); overflow-wrap: anywhere; }
+.file p { padding: 0 10px; color: var(--pencil); font-size: 14px; }
+pre { overflow-x: auto; font: 13px/20px ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; tab-size: 4; padding: 4px 0; }
+pre span { display: block; min-width: max-content; padding: 0 10px; white-space: pre; }
+pre .minus { background: var(--minus); }
+pre .plus { background: var(--plus); }
+pre .where { color: var(--pencil); }
+.gaps { margin-top: calc(var(--u) * 2); color: var(--pencil); font-size: 14px; overflow-wrap: anywhere; }
+.empty { max-width: 46ch; }
+.back { display: none; }
+
+@media (max-width: 860px) {
+  .book { display: block; height: auto; padding: 0; }
+  .left, .right { border-radius: 0; overflow: visible; min-height: 100vh; border: 0; }
+  .right { display: none; padding: var(--u); }
+  .reading .left { display: none; }
+  .reading .right { display: block; }
+  .reading .back { display: inline-block; border: 0; background: none; color: var(--ink); text-decoration: underline; min-height: 44px; padding: 0; cursor: pointer; }
+  .top { height: auto; flex-wrap: wrap; gap: 0; }
+  h1 { flex-basis: 100%; }
+  .search, .search input { width: 100%; }
+  .step { padding-bottom: 0; }
+  .step input { width: 24px; height: 24px; top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .step.fresh .pen path { animation: none; } }

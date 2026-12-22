@@ -1,0 +1,14 @@
+{
+  "name": "oops",
+  "description": "oops: undo one thing Claude did and keep the rest.",
+  "owner": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
+  "plugins": [
+    {
+      "name": "oops",
+      "source": "./",
+      "description": "Undo one thing Claude did and keep the rest. Remembers edits, shell commands, subagents and deleted files, and finds the step that broke something.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

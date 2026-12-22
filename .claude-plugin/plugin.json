@@ -1,0 +1,13 @@
+{
+  "name": "oops",
+  "displayName": "oops",
+  "version": "0.1.0",
+  "description": "Undo one thing Claude did and keep the rest. Remembers edits, shell commands, subagents and deleted files, and finds the step that broke something.",
+  "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
+  "repository": "https://github.com/kinetixia/oops",
+  "license": "MIT",
+  "keywords": ["undo", "rewind", "checkpoint", "revert", "timeline", "bisect"],
+  "mcpServers": {
+    "oops": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/server.mjs"] }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "description": "Remembers what every step changed, so one step can be undone later. Set OOPS=off to turn it off.",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "async": true, "timeout": 120 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "PreToolUse": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|mcp__.*", "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "PostToolUse": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|mcp__.*", "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "PostToolUseFailure": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|mcp__.*", "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "SubagentStop": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 20 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/hook.mjs"], "timeout": 5 }] }]
+  }
+}
