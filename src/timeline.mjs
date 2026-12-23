@@ -38,10 +38,12 @@ export async function readSteps(store) {
 export function markUndone(steps) {
   const byNumber = new Map(steps.map((step) => [step.n, step]));
   for (const step of [...steps].reverse()) {
-    if (step.kind !== 'undo' || step.state === 'undone') continue;
-    for (const target of step.undoes ?? []) {
+    if (!step.undoes || step.state === 'undone') continue;
+    for (const target of step.undoes) {
       const found = byNumber.get(target.n);
-      if (found && found.state !== 'undone') found.state = target.partly ? 'partly' : 'undone';
+      if (!found || found.state === 'undone') continue;
+      found.state = target.partly ? 'partly' : 'undone';
+      if (target.files) (found.gone ??= []).push({ by: step.n, files: target.files, ...(target.parts && { parts: target.parts }) });
     }
   }
 }
@@ -66,7 +68,7 @@ export function filterSteps(steps, { query, file, request, session, limit } = {}
 const WHO = { claude: 'Claude', subagent: 'subagent', you: 'the user', oops: 'oops' };
 export const whoText = (step) => (step.who === 'subagent' && step.agent ? `subagent ${step.agent}` : WHO[step.who] ?? step.who);
 
-export function describeSteps(steps) {
+export function describeSteps(steps, branch) {
   const lines = [];
   let request;
   for (const step of steps) {
@@ -78,6 +80,7 @@ export function describeSteps(steps) {
     const notes = [
       step.state === 'undone' && 'already undone',
       step.state === 'partly' && 'partly undone',
+      step.branch && branch && step.branch !== branch && `on the git branch ${step.branch}`,
       step.unsure && 'not certain who changed it',
       step.effects && `also: ${step.effects.join('; ')}`,
     ].filter(Boolean);

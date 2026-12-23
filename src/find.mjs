@@ -89,7 +89,7 @@ export async function find(store, command, { from, timeout = 120_000, onTry = ()
     const { step } = culprit;
     const result = { found: true, tries, step: step.n, label: step.label, who: whoText(step), files: step.files, ask: step.ask, unsure: step.unsure, output: again[1].output };
     if (step.state === 'active') {
-      const without = await treeWithout(store, [step]);
+      const without = await treeWithout(store, [step], steps);
       result.undoHelps = without ? (await test(without, `without step ${step.n}`)).ok : null;
     }
     return result;

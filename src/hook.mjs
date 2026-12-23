@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settings, findRoot, openStore } from './store.mjs';
+import { settings, findRoot, openStore, locate, otherProject, noteElsewhere, readState } from './store.mjs';
 import { handle, describeCall } from './record.mjs';
 import { isDue } from './maintain.mjs';
 
@@ -14,16 +14,27 @@ async function main() {
   let text = '';
   for await (const chunk of process.stdin) text += chunk;
   const input = JSON.parse(text);
-  if (input.hook_event_name.includes('ToolUse') && !describeCall(input.cwd ?? '/', { ...input, tool_input: { ...input.tool_input, file_path: undefined } })
-    && !(input.tool_input?.file_path ?? input.tool_input?.notebook_path)) return;
-  const { root, refused } = findRoot({ projectDir: process.env.CLAUDE_PROJECT_DIR, cwd: input.cwd });
+  const tool = input.hook_event_name.includes('ToolUse');
+  const file = tool && (input.tool_input?.file_path ?? input.tool_input?.notebook_path);
+  if (tool && !file && !describeCall(input.cwd ?? '/', input)) return;
+  const main = findRoot({ projectDir: process.env.CLAUDE_PROJECT_DIR });
+  const here = findRoot({ projectDir: process.env.CLAUDE_PROJECT_DIR, cwd: input.cwd });
+  // An edit belongs to the project its file is in, wherever Claude was started.
+  const other = typeof file === 'string' && !locate(here.root, file) ? otherProject(here.root, file) : null;
+  const { root, refused } = other ? { root: other } : here;
   if (refused) {
     if (input.hook_event_name === 'SessionStart') console.log(JSON.stringify({ systemMessage: `oops: ${refused}` }));
     return;
   }
   const store = await openStore(root, config);
+  let ask;
+  if (root !== main.root && !main.refused) {
+    const home = await openStore(main.root, config);
+    ask = readState(home).requests[input.session_id];
+    if (tool && home.exists) noteElsewhere(home, root);
+  }
   try {
-    await handle(store, input);
+    await handle(store, input, { ask });
   } catch (error) {
     note(store, input, error);
     return;

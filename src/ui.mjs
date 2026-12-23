@@ -7,7 +7,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readState, withLock } from './store.mjs';
 import { saveNow } from './record.mjs';
-import { loadSteps, undo, Refusal } from './undo.mjs';
+import { loadSteps, undo, restore, Refusal } from './undo.mjs';
 import { whoText } from './timeline.mjs';
 import { stepDiffs, planDiffs } from './view.mjs';
 
@@ -17,7 +17,7 @@ for (const set of ['latin', 'latin-ext']) for (const weight of [400, 700]) PAGES
 
 const light = (step) => ({
   n: step.n, kind: step.kind, who: step.who, whoText: whoText(step), tool: step.tool, label: step.label, detail: step.detail, t: step.t,
-  r: step.r, ask: step.ask, files: step.files, state: step.state, unsure: step.unsure, effects: step.effects, undoes: step.undoes,
+  r: step.r, ask: step.ask, files: step.files, state: step.state, unsure: step.unsure, effects: step.effects, undoes: step.undoes, before: step.before, branch: step.branch, switched: step.switched,
 });
 
 const readBody = (request) => new Promise((resolve, reject) => {
@@ -60,7 +60,8 @@ export function startUi(store, { port = 0 } = {}) {
         const last = steps.at(-1);
         const stamp = `${steps.length}:${last?.n ?? 0}:${last?.last ?? 0}`;
         if (url.searchParams.get('stamp') === stamp) return reply(200, { stamp, same: true });
-        return reply(200, { stamp, project: path.basename(store.root), since: start?.t, steps: steps.map(light), gaps: readState(store).gaps });
+        const { gaps, branch } = readState(store);
+        return reply(200, { stamp, branch, project: path.basename(store.root), since: start?.t, steps: steps.map(light), gaps });
       }
       if (url.pathname === '/api/step' && request.method === 'GET') {
         const { steps } = await loadSteps(store);
@@ -70,12 +71,21 @@ export function startUi(store, { port = 0 } = {}) {
       }
       if ((url.pathname === '/api/preview' || url.pathname === '/api/undo') && request.method === 'POST') {
         const input = await readBody(request);
+        if (input.files !== undefined && !(Array.isArray(input.files) && input.files.length <= 200 && input.files.every((file) => typeof file === 'string'))) throw new Refusal('The file names have the wrong form.');
+        if (input.parts !== undefined && !isNumbers(input.parts)) throw new Refusal('The parts have the wrong form.');
         if (!isNumbers(input.steps)) throw new Refusal('Choose at least one step.');
         const preview = url.pathname === '/api/preview';
-        const { contents, ...report } = await undo(store, { steps: input.steps }, {
+        const { contents, ...report } = await undo(store, { steps: input.steps, files: input.files, parts: input.parts }, {
           preview, withLater: input.withLater === true, skipConflicts: input.skipConflicts === true,
         });
         return reply(200, { ...report, diffs: preview && contents ? await planDiffs(store, contents) : undefined });
+      }
+      if ((url.pathname === '/api/preview-back' || url.pathname === '/api/back') && request.method === 'POST') {
+        const input = await readBody(request);
+        if (!Number.isInteger(input.before)) throw new Refusal('Choose a step.');
+        const preview = url.pathname === '/api/preview-back';
+        const { contents, ...report } = await restore(store, { before: input.before }, { preview, withOwn: input.withOwn === true });
+        return reply(200, { ...report, diffs: preview ? await planDiffs(store, contents) : undefined });
       }
       return reply(404, { error: 'not found' });
     } catch (error) {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { openStore, settings } from '../src/store.mjs';
 import { handle } from '../src/record.mjs';
-import { loadSteps, undo } from '../src/undo.mjs';
+import { loadSteps, undo, restore } from '../src/undo.mjs';
 
 const base = fs.realpathSync(os.tmpdir());
 export const hookFile = path.resolve(import.meta.dirname, '../src/hook.mjs');
@@ -43,6 +43,7 @@ export async function project(t, { files = {}, git = true, env = {} } = {}) {
     bash: (command, extra, input = {}) => tool('Bash', { command, ...input }, () => execFileSync('sh', ['-c', command], { cwd: root, stdio: 'ignore' }), extra),
     steps: async () => (await loadSteps(store)).steps,
     undo: (choice, options) => undo(store, choice, options),
+    restore: (choice, options) => restore(store, choice, options),
   };
 }
 

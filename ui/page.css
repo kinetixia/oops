@@ -99,6 +99,19 @@ h2 { font-size: 24px; line-height: calc(var(--u) * 1.5); font-weight: 700; overf
 h3 { font-size: 16px; line-height: var(--u); font-weight: 700; margin-bottom: calc(var(--u) / 2); }
 .file { margin-bottom: var(--u); background: var(--paper); border: 1px solid var(--square); }
 .file h4 { font-size: 14px; line-height: var(--u); font-weight: 400; padding: 0 10px; border-bottom: 1px solid var(--square); overflow-wrap: anywhere; }
+.file h4 { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--u); }
+.file h4 span { min-width: 0; }
+button.only { border: 0; background: none; color: var(--red); font-size: 14px; line-height: var(--u); padding: 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+button.only:disabled { opacity: .55; cursor: progress; }
+.part { position: relative; }
+.part + .part { border-top: 1px dashed var(--square); }
+.part > button.only { display: block; margin: 0 10px 4px; }
+.part.gone .plus, .part.gone .minus { color: var(--pencil); }
+pre i { position: relative; display: inline-block; font-style: normal; }
+.strike { position: absolute; left: -4px; top: 0; width: calc(100% + 8px); height: 20px; overflow: visible; }
+.strike path { fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.right[inert] { cursor: progress; }
+.file > .note { margin: 0; padding: 0 10px 8px; }
 .file p { padding: 0 10px; color: var(--pencil); font-size: 14px; }
 pre { overflow-x: auto; font: 13px/20px ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; tab-size: 4; padding: 4px 0; }
 pre span { display: block; min-width: max-content; padding: 0 10px; white-space: pre; }
@@ -120,6 +133,7 @@ pre .where { color: var(--pencil); }
   h1 { flex-basis: 100%; }
   .search, .search input { width: 100%; }
   .step { padding-bottom: 0; }
+  button.only { min-height: 44px; }
   .step input { width: 24px; height: 24px; top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .step.fresh .pen path { animation: none; } }

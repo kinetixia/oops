@@ -42,6 +42,52 @@ export function findRoot({ projectDir, cwd }) {
   return { root };
 }
 
+/** The real place of a file that may not exist yet. */
+function realFile(file) {
+  const rest = [];
+  for (let at = file; ; at = path.dirname(at)) {
+    try { return path.join(fs.realpathSync.native(at), ...rest); } catch { /* look one folder higher */ }
+    if (at === path.dirname(at)) return file;
+    rest.unshift(path.basename(at));
+  }
+}
+
+/** A file's name inside the project, or null. The project may have been opened through a link. */
+export function locate(root, file) {
+  const rel = path.relative(root, realFile(path.resolve(root, file)));
+  return rel === '' || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? null : rel.split(path.sep).join('/');
+}
+
+/** The git project a file outside this one belongs to. Loose files elsewhere are not remembered. */
+export function otherProject(root, file) {
+  const dir = path.dirname(realFile(path.resolve(root, file)));
+  if (inside(dir, root) || !topLevel(dir)) return null;
+  const found = findRoot({ projectDir: dir, cwd: dir });
+  return found.refused || found.root === root ? null : found.root;
+}
+
+const elsewhereFile = (store) => path.join(store.dir, 'elsewhere.json');
+/** Other projects Claude changed while working in this one. */
+export function elsewhere(store) {
+  try { return JSON.parse(fs.readFileSync(elsewhereFile(store), 'utf8')).filter((root) => typeof root === 'string' && fs.existsSync(root)); } catch { return []; }
+}
+export function noteElsewhere(store, root) {
+  const known = elsewhere(store);
+  if (!known.includes(root)) writeFileAtomic(elsewhereFile(store), JSON.stringify([...known, root].slice(-20)));
+}
+
+/** The checked out git branch, read without starting git. */
+export function branchOf(root) {
+  try {
+    let dir = path.join(root, '.git');
+    if (fs.statSync(dir).isFile()) dir = path.resolve(root, fs.readFileSync(dir, 'utf8').match(/^gitdir: (.+)$/m)[1].trim());
+    const text = fs.readFileSync(path.join(dir, 'HEAD'), 'utf8').trim();
+    const name = text.match(/^ref: refs\/heads\/(.+)$/)?.[1];
+    if (name === '.invalid') return undefined;
+    return name ?? (/^[0-9a-f]{40,64}$/.test(text) ? text.slice(0, 7) : undefined);
+  } catch { return undefined; }
+}
+
 export async function openStore(root, config = settings()) {
   const name = path.basename(root).replace(/[^\w.-]+/g, '-').slice(0, 40) || 'project';
   const id = createHash('sha256').update(root).digest('hex').slice(0, 12);
@@ -96,11 +142,21 @@ export async function createStore(store) {
   fs.writeFileSync(path.join(store.gitDir, 'oops-ready'), '1');
 }
 
+/** Windows refuses for a moment while a virus scanner or an editor has the file open. */
+export function replaceFile(from, to) {
+  for (let left = process.platform === 'win32' ? 20 : 0; ; left -= 1) {
+    try { return fs.renameSync(from, to); } catch (error) {
+      if (left <= 0 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}
+
 export function writeFileAtomic(file, data, mode = 0o600) {
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
     fs.writeFileSync(temp, data, { mode });
-    fs.renameSync(temp, file);
+    replaceFile(temp, file);
   } catch (error) {
     fs.rmSync(temp, { force: true });
     throw error;

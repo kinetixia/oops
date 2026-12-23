@@ -11,6 +11,14 @@ const IGNORED_SKIP = /(\.log|\.tmp|\.pid|\.sock|\.DS_Store|Thumbs\.db)$/i;
 
 export const unsavedNote = (store) => path.join(store.dir, 'unsaved');
 
+const neverFile = (store) => path.join(store.dir, 'never.json');
+/** Files the user asked to drop from the history for good. */
+export function neverKept(store) {
+  try { return JSON.parse(fs.readFileSync(neverFile(store), 'utf8')); } catch { return []; }
+}
+export const setNeverKept = (store, files) => writeFileAtomic(neverFile(store), JSON.stringify([...new Set(files)]));
+export const isUnder = (file, names) => names.some((name) => file === name || file.startsWith(`${name}/`));
+
 /** Brings the index in line with the disk. Returns what could not be covered. */
 export async function scan(store) {
   const { root, config } = store;
@@ -20,10 +28,12 @@ export async function scan(store) {
       ? store.git(['ls-files', '-z', '-o', '-i', '--exclude-standard', '--directory'])
       : Buffer.alloc(0),
   ]);
-  const gaps = [];
+  const never = neverKept(store);
+  const gaps = never.map((name) => ({ path: name, why: 'you asked not to keep it' }));
   const add = [];
   const remove = [];
   const consider = (file, ignored) => {
+    if (never.length && isUnder(file, never)) return;
     if (file.endsWith('/')) {
       if (!ignored) gaps.push({ path: file, why: 'separate git repository' });
       return;
@@ -68,7 +78,7 @@ export async function scan(store) {
       }
     }
   }
-  return { touched: add.length + remove.length, gaps };
+  return { touched: [...remove, ...add], gaps };
 }
 
 export const writeTree = async (store, env) => (await store.git(['write-tree'], { env })).toString().trim();

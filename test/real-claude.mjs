@@ -23,6 +23,8 @@ const plan = [
   ['Edit', { file_path: file('app.txt'), old_string: 'line 27\n', new_string: 'shop\n' }],
   ['mcp__plugin_oops_oops__oops_timeline', {}],
   ['mcp__plugin_oops_oops__oops_undo', { steps: [2] }],
+  ['mcp__plugin_oops_oops__oops_show', { request: 1 }],
+  ['mcp__plugin_oops_oops__oops_restore', { before: 3, files: ['app.txt'], preview: true }],
 ];
 const results = [];
 
@@ -62,7 +64,7 @@ Object.assign(env, {
   CLAUDE_CONFIG_DIR: path.join(top, 'config'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', OOPS_HOME: path.join(top, 'home'),
 });
 const child = spawn('claude', ['-p', 'Fix saving in my game', '--plugin-dir', path.resolve(import.meta.dirname, '..'),
-  '--allowedTools', 'Bash,Edit,Read,mcp__plugin_oops_oops__oops_timeline,mcp__plugin_oops_oops__oops_undo'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  '--allowedTools', 'Bash,Edit,Read,mcp__plugin_oops_oops__oops_timeline,mcp__plugin_oops_oops__oops_undo,mcp__plugin_oops_oops__oops_show,mcp__plugin_oops_oops__oops_restore'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let out = '';
 child.stdout.on('data', (chunk) => { out += chunk; });
 child.stderr.on('data', (chunk) => { out += chunk; });
@@ -74,6 +76,8 @@ try {
   assert.equal(results.length, plan.length, `Claude Code stopped early: ${out}\n${results.join('\n')}`);
   console.log(JSON.parse(results[4])[0]?.text ?? results[4]);
   console.log(JSON.parse(results[5])[0]?.text ?? results[5]);
+  assert.match(results[6], /\+menu/);
+  assert.match(results[7], /Preview, nothing was changed\. Going back/);
   const text = fs.readFileSync(file('app.txt'), 'utf8');
   assert.match(text, /^menu$/m);
   assert.match(text, /^shop$/m);
