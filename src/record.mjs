@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createStore, readState, writeState, withLock, locate, branchOf } from './store.mjs';
-import { scan, keepHandWritten, writeTree, head, diffTrees, treeWith, commit, unsavedNote } from './snapshot.mjs';
+import { scan, isLarge, keepHandWritten, writeTree, head, diffTrees, treeWith, commit, unsavedNote } from './snapshot.mjs';
 import { outsideEffects, oneLine, onlyReads, secretTarget } from './effects.mjs';
 
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -91,8 +91,8 @@ async function save(store, state, options) {
 
 async function saveChanges(store, state, { finishing, session } = {}) {
   const interrupted = fs.existsSync(unsavedNote(store));
-  const { gaps, touched } = await scan(store);
-  state.gaps = gaps.slice(0, 50);
+  const { gaps, touched } = await scan(store, state.gaps);
+  state.gaps = [...gaps.filter(isLarge), ...gaps.filter((gap) => !isLarge(gap))].slice(0, 200);
   const branch = branchOf(store.root);
   const switched = state.branch && branch && state.branch !== branch ? { from: state.branch, to: branch } : null;
   state.branch = branch;

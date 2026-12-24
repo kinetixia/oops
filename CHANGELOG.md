@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+Made for browser games with big models and maps. Tried in Claude Code on a three.js game with cobblecat, kimpact, ferret, ruckus, playermind, rocore and stunttux installed.
+
+- Files up to 100 MB are remembered, before 25 MB. The main file of a city map was too large until now, so an undo put back only half of the map. A rebuilt map of 40 MB adds about 13 MB to the history.
+- A large file that was in your project before is taken in quietly. It is never shown as made by a step, so no undo deletes it.
+- If a file is too large to be put back, the undo says so.
+- After an undo, oops also names code that still loads a removed folder, model or map, such as `import './kimpact/index.js'` or `'/map/Street.glb'`.
+- That search no longer opens models and pictures. Undoing an installed folder next to a city map takes about 1 second, before about 6.
+
 ## 0.3.0
 
 Works better next to other plugins. Tried in Claude Code together with playermind, rocore, stunttux and streetsmith.

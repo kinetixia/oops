@@ -118,6 +118,7 @@ export function reportText(report) {
 function closing(report) {
   const out = [];
   if (report.done) out.push(`Checked on disk: ${report.checked} of ${report.checked} files match. This is step ${report.step}, undo that step to bring everything back.`);
+  if (report.untouched?.length) out.push(`Too large to be remembered, so these stay as they are even if the steps changed them: ${list(report.untouched, 8).join(', ')}.`);
   if (report.leftovers?.length) {
     out.push('Still used elsewhere, needs a look (found by reading text, so it can be wrong):');
     for (const item of report.leftovers) out.push(`- ${item.name} from ${item.from}: ${item.uses.map((use) => `${use.file}:${use.line}`).join(', ')}`);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readState, writeState, withLock, writeFileAtomic } from './store.mjs';
 import { splitZ } from './git.mjs';
-import { handWritten, head, isUnder, neverKept, setNeverKept, toolFiles } from './snapshot.mjs';
+import { handWritten, head, indexEntries, isLarge, isUnder, neverKept, setNeverKept, toolFiles } from './snapshot.mjs';
 import { readSteps } from './timeline.mjs';
 import { Refusal } from './undo.mjs';
 
@@ -11,11 +11,44 @@ const DAY = 24 * 3600_000;
 
 export function isDue(store) {
   if (!store.exists) return false;
-  const { cleaned, withoutTools } = readState(store);
-  return !withoutTools || Date.now() - cleaned > DAY;
+  const state = readState(store);
+  return !state.withoutTools || Date.now() - state.cleaned > DAY || waiting(store, state).length > 0;
+}
+
+/** Files that were too large to be remembered and are not any more. */
+function waiting(store, state) {
+  return (state.gaps ?? []).filter(isLarge).map((gap) => gap.path).filter((file) => {
+    try { const stat = fs.lstatSync(path.join(store.root, file)); return stat.isFile() && stat.size <= store.config.maxFileBytes; } catch { return false; }
+  });
+}
+
+/** Adds such files to the very beginning of the history, so no step seems to have made them. */
+async function coverLarge(store) {
+  const ready = [];
+  // Reading them takes a while, so the hooks may go on in the meantime.
+  for (const file of waiting(store, readState(store))) {
+    const at = path.join(store.root, file);
+    const { size, mtimeMs, mode } = fs.lstatSync(at);
+    const sha = (await store.git(['hash-object', '-w', '--no-filters', '--', at], { timeout: 5 * 60_000 })).toString().trim();
+    ready.push({ path: file, size, mtimeMs, after: { mode: mode & 0o100 ? '100755' : '100644', sha } });
+  }
+  if (!ready.length) return;
+  await withLock(store, async () => {
+    const state = readState(store);
+    if (state.missing) return;
+    const known = await indexEntries(store, ready.map((file) => file.path));
+    const extra = ready.filter((file) => {
+      if (known.has(file.path) || !state.gaps.some((gap) => isLarge(gap) && gap.path === file.path)) return false;
+      try { const stat = fs.lstatSync(path.join(store.root, file.path)); return stat.size === file.size && stat.mtimeMs === file.mtimeMs; } catch { return false; }
+    });
+    if (!extra.length) return;
+    await rewrite(store, state, { extra });
+    writeState(store, state);
+  });
 }
 
 export async function maintain(store, now = Date.now()) {
+  await coverLarge(store).catch(() => {});
   await withLock(store, async () => {
     const state = readState(store);
     state.cleaned = now;
@@ -48,14 +81,17 @@ export async function maintain(store, now = Date.now()) {
     }
   });
   // Refs stay unpacked, because hooks write the newest commit into the ref file while this runs.
-  await store.git(['-c', 'gc.packRefs=false', 'gc', '-q', '--prune=1.hour.ago'], { timeout: 10 * 60_000 });
+  await store.git(['-c', 'gc.packRefs=false', '-c', 'core.bigFileThreshold=20m', 'gc', '-q', '--prune=1.hour.ago'], { timeout: 10 * 60_000 });
 }
 
+const dropFromHistory = (store, state, pick, check) => rewrite(store, state, { pick, check });
+
 /**
- * Rewrites the history as if the files that `pick` names had never been in it. The caller holds
- * the lock, saves the state and packs the history afterwards. `check` sees the names first.
+ * Rewrites the history as if the files that `pick` names had never been in it, and the files in
+ * `extra` had been there from the start. The caller holds the lock, saves the state and packs the
+ * history afterwards. `check` sees the names first.
  */
-async function dropFromHistory(store, state, pick, check = () => {}) {
+async function rewrite(store, state, { pick = () => false, check = () => {}, extra = [] }) {
   const { steps, start } = await readSteps(store);
   if (!start) return { files: [], dropped: 0 };
   const messages = new Map();
@@ -70,7 +106,8 @@ async function dropFromHistory(store, state, pick, check = () => {}) {
   entries.sort((a, b) => order.get(a.commit) - order.get(b.commit));
   const hit = new Set(entries.flatMap((entry) => entry.files.map((file) => file.path)).filter(pick));
   check(hit);
-  if (!hit.size) return { files: [], dropped: 0 };
+  if (!hit.size && !extra.length) return { files: [], dropped: 0 };
+  base.push(...extra);
 
   const quote = (name) => `"${name.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n')}"`;
   const out = [];
@@ -94,10 +131,12 @@ async function dropFromHistory(store, state, pick, check = () => {}) {
   writeFileAtomic(path.join(store.gitDir, 'refs', 'heads', 'main'), `${fresh}\n`);
   fs.rmSync(path.join(store.gitDir, 'shallow'), { force: true });
   await store.git(['update-ref', '-d', 'refs/oops/clean']);
-  await store.git(['update-index', '--force-remove', '-z', '--stdin'], { input: `${[...hit].join('\0')}\0` });
+  if (hit.size) await store.git(['update-index', '--force-remove', '-z', '--stdin'], { input: `${[...hit].join('\0')}\0` });
+  if (extra.length) await store.git(['update-index', '-z', '--index-info'], { input: extra.map(({ path: file, after }) => `${after.mode} ${after.sha} 0\t${file}\0`).join('') });
   delete state.head;
   state.head = await head(store);
-  state.gaps = [];
+  const taken = new Set(extra.map((file) => file.path));
+  state.gaps = extra.length ? state.gaps.filter((gap) => !taken.has(gap.path)) : [];
   for (const file of hit) delete state.recent?.[file];
   return { files: [...hit], dropped: entries.length - kept };
 }

@@ -1,6 +1,6 @@
 {
   "name": "oops",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Undo one thing Claude did and keep the rest.",
   "type": "module",
   "private": true,

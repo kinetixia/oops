@@ -12,7 +12,7 @@ export function settings(env = process.env) {
     off: /^(off|0|false)$/i.test(env.OOPS ?? ''),
     home: env.OOPS_HOME || path.join(os.homedir(), '.oops'),
     keepDays: number(env.OOPS_KEEP_DAYS, 30),
-    maxFileBytes: number(env.OOPS_MAX_FILE_MB, 25) * 1024 * 1024,
+    maxFileBytes: number(env.OOPS_MAX_FILE_MB, 100) * 1024 * 1024,
     keepIgnored: !/^(off|0|false)$/i.test(env.OOPS_IGNORED ?? ''),
   };
 }

@@ -39,7 +39,7 @@ Gdy późniejszy krok zmienił te same linijki, oops niczego nie rusza i mówi, 
 
 - Luźnych plików poza folderem projektu. Zmiana w innym projekcie z gitem jest zapamiętywana w tamtym projekcie.
 - Rzeczy, które nie są plikami: wysłanego `git push`, bazy danych, wdrożenia, wiadomości, zainstalowanych programów.
-- Plików większych niż 25 MB, folderów z `.gitignore` (np. `node_modules`) i osobnych repozytoriów w środku projektu.
+- Plików większych niż 100 MB, folderów z `.gitignore` (np. `node_modules`) i osobnych repozytoriów w środku projektu.
 - Twoja zmiana zrobiona w trakcie działania komendy liczy się jako część tej komendy.
 - To nie jest kopia zapasowa, bo historia leży na tym samym dysku.
 

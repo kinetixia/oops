@@ -7,6 +7,12 @@ import { writeFileAtomic } from './store.mjs';
 
 const IGNORED_MAX_BYTES = 1024 * 1024;
 const IGNORED_MAX_FILES = 200;
+// Models, maps and films. Reading many of them at once would hold Claude up.
+const LARGE_BYTES = 25 * 1024 * 1024;
+const LARGE_AT_ONCE = 300 * 1024 * 1024;
+const NOT_YET = 'too large to read in passing, remembered from the next start on';
+/** Notes from before 0.4.0 say it only in words. */
+export const isLarge = (gap) => gap.large || /^larger than /.test(gap.why);
 const IGNORED_SKIP = /(\.log|\.tmp|\.pid|\.sock|\.DS_Store|Thumbs\.db)$/i;
 
 export const unsavedNote = (store) => path.join(store.dir, 'unsaved');
@@ -52,7 +58,7 @@ export function toolFiles(root) {
 }
 
 /** Brings the index in line with the disk. Returns what could not be covered. */
-export async function scan(store) {
+export async function scan(store, before = []) {
   const { root, config } = store;
   const [changedRaw, ignoredRaw] = await Promise.all([
     store.git(['ls-files', '-z', '-m', '-d', '-o', '--exclude-standard']),
@@ -65,6 +71,11 @@ export async function scan(store) {
   const inToolFolder = toolFiles(root);
   const byHand = handWritten(store);
   const nobodys = (file) => inToolFolder(file) && !byHand.has(file);
+  // A file that was too large until now has no earlier version here. Taken in now, it would look
+  // as if this step had made it, and an undo would delete it. So `coverLarge` takes it in later.
+  const outside = new Set(before.filter(isLarge).map((gap) => gap.path));
+  if (outside.size) for (const file of (await indexEntries(store, [...outside])).keys()) outside.delete(file);
+  let room = LARGE_AT_ONCE;
   const add = [];
   const remove = [];
   const consider = (file, ignored) => {
@@ -84,7 +95,11 @@ export async function scan(store) {
     if (!stat.isFile() && !stat.isSymbolicLink()) return;
     const limit = ignored ? IGNORED_MAX_BYTES : config.maxFileBytes;
     if (stat.size > limit) {
-      if (!ignored) gaps.push({ path: file, why: `larger than ${Math.round(limit / 1048576)} MB` });
+      if (!ignored) gaps.push({ path: file, why: `larger than ${Math.round(limit / 1048576)} MB`, large: true });
+      return;
+    }
+    if (!ignored && (outside.has(file) || (stat.size > LARGE_BYTES && (room -= stat.size) < 0))) {
+      gaps.push({ path: file, why: NOT_YET, large: true });
       return;
     }
     if (stat.isFile()) {

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { git, splitZ } from './git.mjs';
 import { readState, writeState, withLock, createStore, replaceFile } from './store.mjs';
-import { scan, writeTree, head, diffTrees, indexEntries, readBlobs, commit, treeWith, unsavedNote } from './snapshot.mjs';
+import { scan, isLarge, writeTree, head, diffTrees, indexEntries, readBlobs, commit, treeWith, unsavedNote } from './snapshot.mjs';
 import { isSecretFile } from './secrets.mjs';
 import { saveNow } from './record.mjs';
 import { readSteps, whoText } from './timeline.mjs';
@@ -343,7 +343,7 @@ async function carryOut(store, state, changed, bytes, meta) {
     }
     throw new Refusal(`The undo failed and ${stuck.length ? `these files need a look: ${stuck.join(', ')}` : 'every file is back as it was'}. Reason: ${error.message}`);
   }
-  await scan(store);
+  await scan(store, state.gaps);
   const last = await head(store);
   const tree = await writeTree(store);
   const n = state.nextStep++;
@@ -399,6 +399,7 @@ export const undo = (store, choice, { preview = false, withLater = false, skipCo
     notRestored: [...new Set(chosen.flatMap((step) => step.effects ?? []))],
     branches: otherBranches(chosen, state.branch),
     gaps: state.gaps ?? [],
+    untouched: largeSince(store, state, steps, chosen),
     done: false,
   };
   const contents = contentsOf(changed, bytes);
@@ -448,7 +449,7 @@ export const restore = (store, { before: n, files }, { preview = false, withOwn 
     files: changed.map(([name, file]) => ({ path: name, what: verb(file) })),
     notRestored: [...new Set(taken.flatMap((item) => item.effects ?? []))],
     branches: otherBranches([step], state.branch),
-    conflicts: [], alsoUndone: [], gaps: state.gaps ?? [], done: false,
+    conflicts: [], alsoUndone: [], gaps: state.gaps ?? [], untouched: largeSince(store, state, steps, [step]), done: false,
   };
   const contents = contentsOf(changed, bytes);
   if (preview) return { ...report, preview: true, contents };
@@ -456,6 +457,16 @@ export const restore = (store, { before: n, files }, { preview = false, withOwn 
   if (own.length && !withOwn) return { ...report, stopped: true, contents };
   return { ...report, ...await carryOut(store, state, changed, bytes, { kind: 'restore', label: `Went back to before step ${n}`, before: n, undoes }) };
 });
+
+/** Files too large to be remembered that changed since the first of these steps began. */
+function largeSince(store, state, steps, chosen) {
+  const first = steps.indexOf(steps.find((step) => chosen.includes(step)));
+  const since = first > 0 ? steps[first - 1].last : 0;
+  return (state.gaps ?? []).filter((gap) => {
+    if (!isLarge(gap)) return false;
+    try { return fs.lstatSync(path.join(store.root, gap.path)).mtimeMs > since; } catch { return false; }
+  }).map((gap) => gap.path);
+}
 
 const otherBranches = (steps, branch) => (branch ? steps.filter((step) => step.branch && step.branch !== branch).map((step) => ({ n: step.n, branch: step.branch, now: branch })) : []);
 const summary = (step) => ({ n: step.n, label: step.label, who: whoText(step), yours: step.who === 'you', ...(step.switched && { switched: step.switched }) });
