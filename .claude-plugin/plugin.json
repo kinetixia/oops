@@ -1,7 +1,7 @@
 {
   "name": "oops",
   "displayName": "oops",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Undo one thing Claude did and keep the rest. Remembers edits, shell commands, subagents and deleted files, and finds the step that broke something.",
   "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
   "repository": "https://github.com/kinetixia/oops",

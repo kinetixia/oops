@@ -19,6 +19,38 @@ export function neverKept(store) {
 export const setNeverKept = (store, files) => writeFileAtomic(neverFile(store), JSON.stringify([...new Set(files)]));
 export const isUnder = (file, names) => names.some((name) => file === name || file.startsWith(`${name}/`));
 
+const handFile = (store) => path.join(store.dir, 'handwritten.json');
+/** Files in a tool's own folder that Claude wrote itself, such as a settings file. Those are kept. */
+export function handWritten(store) {
+  try { return new Set(JSON.parse(fs.readFileSync(handFile(store), 'utf8'))); } catch { return new Set(); }
+}
+export function keepHandWritten(store, file) {
+  const known = handWritten(store);
+  if (known.has(file) || !toolFiles(store.root)(file)) return;
+  writeFileAtomic(handFile(store), JSON.stringify([...known, file].slice(-1000)));
+}
+
+/**
+ * Tells whether a file lies in a folder that a tool fills for itself. Such a folder hides itself
+ * with a .gitignore that says only "*", like .pytest_cache, .playermind or .rocore. What a tool
+ * writes there is nobody's step, and putting it back would only confuse the tool.
+ */
+export function toolFiles(root) {
+  const known = new Map();
+  const hides = (folder) => {
+    if (!known.has(folder)) {
+      let lines = [];
+      try { lines = fs.readFileSync(path.join(root, folder, '.gitignore'), 'utf8').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#')); } catch { /* it has none */ }
+      known.set(folder, lines.length > 0 && lines.every((line) => line === '*'));
+    }
+    return known.get(folder);
+  };
+  return (file) => {
+    for (let at = file.indexOf('/'); at > 0; at = file.indexOf('/', at + 1)) if (hides(file.slice(0, at))) return true;
+    return false;
+  };
+}
+
 /** Brings the index in line with the disk. Returns what could not be covered. */
 export async function scan(store) {
   const { root, config } = store;
@@ -30,10 +62,14 @@ export async function scan(store) {
   ]);
   const never = neverKept(store);
   const gaps = never.map((name) => ({ path: name, why: 'you asked not to keep it' }));
+  const inToolFolder = toolFiles(root);
+  const byHand = handWritten(store);
+  const nobodys = (file) => inToolFolder(file) && !byHand.has(file);
   const add = [];
   const remove = [];
   const consider = (file, ignored) => {
     if (never.length && isUnder(file, never)) return;
+    if (!ignored && nobodys(file)) return;
     if (file.endsWith('/')) {
       if (!ignored) gaps.push({ path: file, why: 'separate git repository' });
       return;
@@ -60,7 +96,7 @@ export async function scan(store) {
     add.push(file);
   };
   for (const file of new Set(splitZ(changedRaw))) consider(file, false);
-  const ignored = splitZ(ignoredRaw).filter((file) => !file.endsWith('/') && !IGNORED_SKIP.test(file));
+  const ignored = splitZ(ignoredRaw).filter((file) => !file.endsWith('/') && !IGNORED_SKIP.test(file) && !nobodys(file));
   if (ignored.length <= IGNORED_MAX_FILES) for (const file of ignored) consider(file, true);
   else gaps.push({ path: '.gitignore', why: `${ignored.length} ignored files, too many to keep` });
 

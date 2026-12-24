@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createStore, readState, writeState, withLock, locate, branchOf } from './store.mjs';
-import { scan, writeTree, head, diffTrees, treeWith, commit, unsavedNote } from './snapshot.mjs';
+import { scan, keepHandWritten, writeTree, head, diffTrees, treeWith, commit, unsavedNote } from './snapshot.mjs';
 import { outsideEffects, oneLine, onlyReads, secretTarget } from './effects.mjs';
 
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -152,6 +152,28 @@ export async function saveNow(store, state = readState(store)) {
   return saved;
 }
 
+const TAIL = 512 * 1024;
+/**
+ * A command that the user or another plugin refused never reports back. Its answer is in the
+ * transcript all the same, and without this look it would count as still running.
+ */
+function forgetRefused(state, input) {
+  const waiting = Object.entries(state.running).filter(([key, item]) => key !== input.tool_use_id && !item.agentId && item.session === input.session_id);
+  if (!waiting.length || input.agent_id || typeof input.transcript_path !== 'string') return;
+  let text = '';
+  try {
+    const file = fs.openSync(input.transcript_path, 'r');
+    try {
+      const size = fs.fstatSync(file).size;
+      const part = Buffer.alloc(Math.min(size, TAIL));
+      fs.readSync(file, part, 0, part.length, size - part.length);
+      text = part.toString();
+    } finally { fs.closeSync(file); }
+  } catch { return; }
+  const answered = new Set([...text.matchAll(/"tool_use_id":\s*"([^"]+)"/g)].map((match) => match[1]));
+  for (const [key] of waiting) if (answered.has(key)) delete state.running[key];
+}
+
 function forget(state, test) {
   for (const [key, call] of Object.entries(state.running)) if (test(call)) delete state.running[key];
 }
@@ -171,11 +193,16 @@ export async function handle(store, input, { ask } = {}) {
     if (ask && !(state.requests[session]?.t >= ask.t)) state.requests[session] = { r: state.nextRequest++, text: ask.text, t: ask.t };
     let saved = [];
     if (event === 'PreToolUse') {
+      forgetRefused(state, input);
+      if (call.file) keepHandWritten(store, call.file);
       saved = await save(store, state, { session });
       call.request = state.requests[session];
       state.running[call.call] = call;
     } else if (event === 'PostToolUse' || event === 'PostToolUseFailure') {
       const known = state.running[call.call];
+      // stunttux may have sent the command to its copy of the system after the first hook saw it.
+      if (known && call.effects) known.effects = call.effects;
+      else if (known) delete known.effects;
       if (!known) { call.request = state.requests[session]; state.running[call.call] = call; }
       saved = await save(store, state, { finishing: call.call, session });
       const done = state.running[call.call];

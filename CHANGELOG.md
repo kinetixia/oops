@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+Works better next to other plugins. Tried in Claude Code together with playermind, rocore, stunttux and streetsmith.
+
+- Working files of other tools are no longer listed as steps, and undoing a request leaves them alone. This covers every folder that hides itself with a `.gitignore` of a single `*`, such as `.playermind`, `.rocore`, `.streetsmith` or `.pytest_cache`. A file there that Claude edits directly is still remembered. Older histories are cleaned once, in the background.
+- Such folders no longer use up the limit of 200 ignored files. Before, a busy one could stop `.env` from being remembered.
+- After a command was refused, by you or by another plugin, the next step was marked "not certain who changed it". Fixed.
+- A command that stunttux ran in its copy of the system is no longer reported as an installation on your computer. "Undo it" after a stunttux change goes to stunttux.
+
 ## 0.2.0
 
 New:

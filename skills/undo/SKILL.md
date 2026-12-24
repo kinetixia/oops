@@ -5,6 +5,8 @@ description: Undo one thing or a part of it and keep the rest, go back to an ear
 
 oops remembers every step in this project: edits, shell commands, subagents, deleted files and the user's own edits.
 
+A change of the Linux system itself (packages, services, files in /etc) is not in here. If the last thing done was `stunttux apply` and the user says "undo it", they mean that change: use `stunttux undo`, not oops.
+
 ## Undo something
 
 1. Call `oops_timeline`. Pass `query` with words from what the user said, in the language of their requests, or `file`. If nothing matches, list without a filter.

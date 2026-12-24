@@ -90,6 +90,7 @@ It tries saved states in a temporary copy, so your files stay as they are. Then 
 
 - Loose files outside the project folder. An edit in another git project is remembered there, a shell command that reaches into one is not.
 - Anything that isn't a file: a `git push`, a database, a deployment, a sent message, installed programs. It lists the ones it recognises.
+- Working folders of other tools that hide themselves from git, such as `.playermind` or `.pytest_cache`, unless Claude edited the file directly.
 - Files over 25 MB, folders in `.gitignore` such as `node_modules`, and git repositories inside your project. Small ignored files such as `.env` are remembered, and one command [takes a file out of the history](#use-it-without-claude).
 - Your own edit made while a shell command is running counts as part of that command.
 - The history is on the same disk as the project. It is not a backup.

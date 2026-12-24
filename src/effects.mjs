@@ -2,6 +2,9 @@
 // are safe to store and show.
 import { isSecretFile } from './secrets.mjs';
 
+/** What stunttux was asked to do. It sends system changes to a copy, so most of them never reach the real system. */
+const STUNTTUX = /^\s*(?:'[^']*\/stunttux'|"[^"]*\/stunttux"|(?:[^\s'"]*\/)?stunttux)\s+([\w-]+)/;
+
 const OUTSIDE = [
   [/\bgit\s+(?:-\S+\s+(?:\S+\s+)?)*push\b/, 'git push: the commits stay on the server'],
   [/\bgit\s+(?:-\S+\s+(?:\S+\s+)?)*(commit|merge|rebase|reset|tag|branch|stash|cherry-pick|am|revert)\b/, 'git $1: your git history was not changed back'],
@@ -18,6 +21,9 @@ const OUTSIDE = [
 ];
 
 export function outsideEffects(command) {
+  const double = command.match(STUNTTUX)?.[1];
+  if (double === 'apply') return ['stunttux apply: the real system was changed, and only stunttux undo takes that back'];
+  if (double) return [];
   const found = new Set();
   for (const [pattern, text] of OUTSIDE) {
     const match = command.match(pattern);
